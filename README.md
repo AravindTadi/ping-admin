@@ -258,3 +258,25 @@ These were found by reading the API and are worth knowing before building on thi
   `/v1/orders/stream`; switch `NEXT_PUBLIC_ORDERS_TRANSPORT` to `sse` once both exist.
 - Printing on BLE-only or network printers, and a list of failed print jobs in the dashboard.
 - Email invites and emailed password resets, login rate limiting, analytics, billing, Embedded Signup.
+
+## Integration tests
+
+`e2e-real/` runs this dashboard's UI against the real Pingora FastAPI code instead of the mock
+API. It needs the backend checkout, a Python with the backend's requirements, and the Postgres
+from the backend's `docker compose up -d db`:
+
+```bash
+PINGORA_BACKEND_DIR=/path/to/pingora \
+PINGORA_BACKEND_PYTHON=/path/to/venv/bin/python \
+npx playwright test -c playwright.real.config.ts
+```
+
+The run creates its own database `restaurant_integration` (migrated, seeded, dropped at the end),
+starts the API on port 8013 with `WHATSAPP_SEND_ENABLED=false` and `LLM_PROVIDER=fake`, and a
+dashboard dev server on port 3103 (`.next-real`), so it never touches the `restaurant` database
+or ports 8000 and 3100. Orders are placed through the backend's own services by
+`e2e-real/helpers/place_order.py`, and every test checks what the backend then holds by asking
+its API with the admin key. The API's output, tracebacks included, is in `.data/real-backend.log`.
+Add `PINGORA_REAL_MODE=build` to test a production build (`.next-real-build`) instead of
+`next dev`; it is faster and has no first-compile pauses. Next.js adds the dist directory to
+`tsconfig.json`'s `include` on first run; that edit can be dropped.

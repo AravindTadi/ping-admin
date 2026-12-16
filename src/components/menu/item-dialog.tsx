@@ -6,7 +6,7 @@ import { toast } from "sonner";
 import { archiveItem, createItem, updateItem } from "@/actions/menu";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogFooter } from "@/components/ui/dialog";
-import { Field, Input, Label, Textarea } from "@/components/ui/input";
+import { Field, Input, Label, Select, Textarea } from "@/components/ui/input";
 import { ErrorNote } from "@/components/ui/misc";
 import { Switch } from "@/components/ui/switch";
 import type { ItemInput, MenuCategory, MenuItem } from "@/lib/api/schemas";
@@ -55,7 +55,18 @@ function suggestCode(categoryName: string, taken: string[]): string {
   return `${letter}${Date.now() % 100000}`;
 }
 
-export function ItemDialog({ state, onClose, onSaved }: { state: ItemDialogState | null; onClose(): void; onSaved(): void }) {
+export function ItemDialog({
+  state,
+  categories,
+  onClose,
+  onSaved,
+}: {
+  state: ItemDialogState | null;
+  /** The categories an existing item can be moved to (its own menu's). */
+  categories: MenuCategory[];
+  onClose(): void;
+  onSaved(): void;
+}) {
   const { restaurant } = useTenant();
   const currency = restaurant.currency;
   const item = state?.mode === "edit" ? state.item : null;
@@ -64,6 +75,7 @@ export function ItemDialog({ state, onClose, onSaved }: { state: ItemDialogState
   const [description, setDescription] = useState("");
   const [price, setPrice] = useState("");
   const [code, setCode] = useState("");
+  const [categoryId, setCategoryId] = useState("");
   const [available, setAvailable] = useState(true);
   const [groups, setGroups] = useState<GroupDraft[]>([]);
   const [error, setError] = useState<string | null>(null);
@@ -79,6 +91,7 @@ export function ItemDialog({ state, onClose, onSaved }: { state: ItemDialogState
     setDescription(item?.description ?? "");
     setPrice(item ? minorToInput(item.price_minor, currency) : "");
     setCode(item?.code ?? (state.mode === "create" ? suggestCode(state.category.name, state.takenCodes) : ""));
+    setCategoryId(state.category.id);
     setAvailable(item?.is_available ?? true);
     setGroups(
       (item?.option_groups ?? []).map((g) => ({
@@ -125,7 +138,7 @@ export function ItemDialog({ state, onClose, onSaved }: { state: ItemDialogState
     }
 
     return {
-      category_id: state.category.id,
+      category_id: categoryId || state.category.id,
       code: code.trim(),
       name: name.trim(),
       description: description.trim() || null,
@@ -175,6 +188,17 @@ export function ItemDialog({ state, onClose, onSaved }: { state: ItemDialogState
             <Field label="Description" htmlFor="item-description" hint="Shown to customers and used by the ordering assistant.">
               <Textarea id="item-description" value={description} onChange={(e) => setDescription(e.target.value)} />
             </Field>
+            {item && categories.length > 1 ? (
+              <Field label="Category" htmlFor="item-category">
+                <Select id="item-category" value={categoryId} onChange={(e) => setCategoryId(e.target.value)}>
+                  {categories.map((c) => (
+                    <option key={c.id} value={c.id}>
+                      {c.name}
+                    </option>
+                  ))}
+                </Select>
+              </Field>
+            ) : null}
           </section>
 
           <section className="grid gap-4 border-t pt-5">
