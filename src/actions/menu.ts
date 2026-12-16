@@ -54,9 +54,25 @@ export async function renameCategory(categoryId: string, name: string): Promise<
   }
 }
 
+/**
+ * The API refuses (409 CATEGORY_NOT_EMPTY) to delete a category that still holds any item,
+ * archived ones included, because past orders point at them. Items still on the menu are the
+ * owner's to move. Archived ones are not shown anywhere, so they are re-homed here, to the
+ * neighbouring category of the same menu, before the delete. Nothing is ever destroyed.
+ */
 export async function deleteCategory(categoryId: string): Promise<ActionResult<null>> {
   try {
     const { api } = await ownerScope();
+    const menus = await api.request("~/menu", { schema: z.array(Menu) });
+    const menu = menus.find((m) => m.categories.some((c) => c.id === categoryId));
+    const index = menu?.categories.findIndex((c) => c.id === categoryId) ?? -1;
+    const category = menu?.categories[index];
+    const neighbour = menu?.categories[index + 1] ?? menu?.categories[index - 1];
+    if (category && neighbour && category.items.length > 0 && category.items.every((i) => i.is_archived)) {
+      for (const item of category.items) {
+        await api.request(`~/items/${id(item.id)}`, { method: "PATCH", body: { category_id: neighbour.id }, schema: MenuItem });
+      }
+    }
     await api.request(`~/categories/${id(categoryId)}`, { method: "DELETE" });
     return { ok: true, data: null };
   } catch (err) {

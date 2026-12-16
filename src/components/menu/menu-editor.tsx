@@ -115,6 +115,7 @@ export function MenuEditor() {
   }
   if (query.error) return <ErrorNote message={query.error.message} onRetry={() => query.refetch()} />;
 
+  const deletingLive = deleting?.items.filter((i) => !i.is_archived).length ?? 0;
   const allCodes = menus.flatMap((m) => m.categories.flatMap((c) => c.items.map((i) => i.code)));
 
   return (
@@ -225,7 +226,7 @@ export function MenuEditor() {
         </div>
       )}
 
-      <ItemDialog state={itemDialog} onClose={() => setItemDialog(null)} onSaved={reload} />
+      <ItemDialog state={itemDialog} categories={menu?.categories ?? []} onClose={() => setItemDialog(null)} onSaved={reload} />
 
       <CategoryNameDialog
         state={nameDialog}
@@ -244,9 +245,9 @@ export function MenuEditor() {
         <DialogContent
           title={`Delete “${deleting?.name}”?`}
           description={
-            deleting?.items.length
-              ? `This also removes its ${deleting.items.length} item(s) from the menu. Past orders are not affected. This can't be undone.`
-              : "This can't be undone."
+            deletingLive
+              ? `It still has ${deletingLive} ${deletingLive === 1 ? "item" : "items"}, and only an empty category can be deleted. Move ${deletingLive === 1 ? "it" : "them"} to another category (Edit item, then Category) or remove ${deletingLive === 1 ? "it" : "them"} from the menu first.`
+              : "This can't be undone. Past orders are not affected."
           }
         >
           <DialogFooter>

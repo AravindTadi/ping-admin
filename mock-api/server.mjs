@@ -435,7 +435,19 @@ function route(method, path, query, body) {
       return [200, categoryView(category)];
     }
     if (method === "DELETE") {
-      db.items = db.items.filter((i) => i.category_id !== category.id);
+      // Like the real API: never delete a category that still holds item rows, archived or not.
+      const held = db.items.filter((i) => i.category_id === category.id);
+      if (held.length) {
+        const archived = held.filter((i) => i.is_archived).length;
+        const active = held.length - archived;
+        const count = `${held.length} ${held.length === 1 ? "item" : "items"}` + (!archived ? "" : active ? ` (${archived} archived)` : held.length > 1 ? ", all archived" : ", which is archived");
+        throw new HttpError(409, {
+          error: "CATEGORY_NOT_EMPTY",
+          message: `This category still contains ${count}. Move them to another category first; archived items count too, because past orders refer to them.`,
+          items: active,
+          archived_items: archived,
+        });
+      }
       db.categories = db.categories.filter((c) => c.id !== category.id);
       return [204, null];
     }
